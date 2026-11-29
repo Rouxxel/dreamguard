@@ -120,35 +120,38 @@ cleared in `close()`. Low risk (shutdown path), but a real race.
 
 ## 4. Test / CI gaps
 
-- **No CI job exercises the GL-less path deliberately.** The November Windows CI failure
+- **No CI job exercises the GL-less path deliberately** — FIXED: The November Windows CI failure
   (`gladLoadGL error`) happened because tests accidentally depended on rendering. Tests
   now stub frames, but nothing in CI *asserts* the backend keeps working with rendering
   unavailable (e.g. a test run with the rendering backend forced off). That coverage
   exists locally, not in CI.
-- **Fixture decision pinning is manual.** `tests/test_dream1_fixtures.py` pins expected
+- **Fixture decision pinning is manual** — FIXED: `tests/test_dream1_fixtures.py` pins expected
   decisions per recorded file — when new fixtures are added, someone must hand-update
   expectations. A small generator or documented workflow would prevent silent omission.
-- **WebSocket reconnect/backoff has no test.** The exponential backoff logic in
+- **WebSocket reconnect/backoff has no test** — FIXED: four tests in `eventStream.test.tsx` cover the doubling, the 10 s cap, the reset after a successful connection, and no reconnect after unmount. The exponential backoff logic in
   `frontend/src/api/eventStream.ts` is untested.
 
 ---
 
 ## 5. Improvements (larger, optional)
 
-1. **Session list performance**: `/api/sessions` fully reads and re-summarizes up to 100
-   session files on every call — each containing full action chunks. A cached or sidecar
-   summary would make this O(1) per session.
-2. **Event broadcaster drops**: slow clients silently drop oldest messages — by design,
-   but a "dropped N messages" notice in the stream would keep the dashboard honest.
-3. **Recording size**: sessions embed full 48×14 action chunks per event. Needed for
-   replay, but consider compression or chunk hashing with sidecar storage if sessions get
-   long.
-4. **`scripts/` consolidation**: `check_dream_sdk.py`, the preflight in
-   `dream1_attempt.py`, and `check_inputs()` overlap; one diagnostic entry point would be
-   cleaner.
-5. **npm lockfile trap is documented but not enforced** — a CI step or pre-commit check
-   running `npm ci` with npm 10 would catch lock-file skew automatically rather than by
-   hand (see AGENTS.md note).
+1. **Session list performance** — FIXED: summaries are now cached per session file keyed by
+   size+mtime (files are append-only, so size alone determines content). Unchanged sessions are
+   no longer re-read on every dashboard refresh.
+2. **Event broadcaster drops** — FIXED: a `{"type": "notice", "dropped_total": N}` message is
+   queued ahead of the next message after drops (cumulative per client), the dashboard parses
+   it and shows a warning in the header.
+3. **Recording size** — assessed, no action: the embedded chunks are what makes sessions
+   self-contained and replayable; at ~1 MB per typical run this is not a real problem. Revisit
+   only if long-running sessions appear.
+4. **`scripts/` consolidation** — assessed, no action: the overlap is superficial.
+   `check_dream_sdk.py` is a zero-dependency setup-time sanity check (SDK importable? key
+   present?) documented as such in the PRD setup flow; the preflight validates what a live run
+   would send and needs the full simulator. Merging them would make the quick check heavy or
+   the deep check shallow.
+5. **npm lockfile trap** — assessed, no action needed: CI's frontend job already runs on
+   Node 22 / npm 10, so incompatible lockfiles fail CI automatically (which is exactly how the
+   incident was caught). The residual risk is local-only and documented in AGENTS.md.
 
 ---
 

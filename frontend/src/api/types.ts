@@ -19,7 +19,8 @@ export type SessionPage = Schemas["SessionEventsResponse"];
 /** Messages pushed by the backend on /ws/events. */
 export type StreamMessage =
   | { type: "run"; run: RunStatus }
-  | { type: "event"; event: SafetyEvent };
+  | { type: "event"; event: SafetyEvent }
+  | { type: "notice"; dropped_total: number };
 
 export type Arm = "right" | "left";
 export const ARMS: readonly Arm[] = ["right", "left"];

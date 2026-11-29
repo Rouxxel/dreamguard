@@ -28,6 +28,8 @@ from src.resources.service_errors import NotFoundError, ServiceError
 """VARIABLES-----------------------------------------------------------"""
 SESSIONS_DIR = Path(resolve_backend_path(config_loader["defaults"]["sessions_dir"]))
 MAX_LISTED_SESSIONS = 100
+#Summary cache: session files are append-only, so (size, mtime) identifies the content
+_summary_cache: dict = {}
 
 
 """METHODS-----------------------------------------------------------"""
@@ -60,13 +62,24 @@ def _load(session_id: str, directory: Optional[Path] = None) -> list[dict[str, A
         raise ServiceError(str(exc)) from exc
 
 
+def _summary_for(session_id: str, directory: Path) -> dict[str, Any]:
+    """Metrics of one session, cached by file size+mtime (session files are append-only)."""
+    stat = session_path(session_id, directory).stat()
+    key = (session_id, str(directory))
+    cached = _summary_cache.get(key)
+    if cached is not None and cached[:2] == (stat.st_size, stat.st_mtime_ns):
+        return cached[2]
+    summary = summarize_events(_load(session_id, directory))
+    _summary_cache[key] = (stat.st_size, stat.st_mtime_ns, summary)
+    return summary
+
+
 def list_session_summaries(directory: Optional[Path] = None) -> list[dict[str, Any]]:
     """Newest sessions first, each with its event metrics."""
     directory = directory or sessions_dir()
     summaries = []
     for session_id in list(list_sessions(directory))[:MAX_LISTED_SESSIONS]:
-        events = _load(session_id, directory)
-        summaries.append({"session_id": session_id, "summary": summarize_events(events)})
+        summaries.append({"session_id": session_id, "summary": _summary_for(session_id, directory)})
     return summaries
 
 

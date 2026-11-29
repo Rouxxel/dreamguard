@@ -92,3 +92,49 @@ def test_unknown_or_unsafe_session_ids(client):
 
 def test_session_list_is_empty_without_recordings(client):
     assert client.get("/api/sessions").json() == []
+
+
+# --- Summary caching ----------------------------------------------------------------------
+
+
+def _run_one_chunk(client):
+    response = client.post("/api/runs", json={"source": "fake", "max_chunks": 1})
+    assert response.status_code == 201
+    wait_for(
+        lambda: client.get("/api/runs/current").json()["state"] in ("completed", "stopped", "error")
+    )
+    return response.json()["run_id"]
+
+
+def test_session_summaries_are_cached_until_the_file_grows(client, monkeypatch):
+    from src.resources import session_service
+
+    _run_one_chunk(client)
+    first = client.get("/api/sessions").json()
+    assert len(first) == 1
+
+    reads = []
+    original = session_service.read_session
+
+    def counting_read(path):
+        reads.append(str(path))
+        return original(path)
+
+    monkeypatch.setattr(session_service, "read_session", counting_read)
+    again = client.get("/api/sessions").json()
+    assert again == first
+    assert reads == []  # unchanged file: no re-read
+
+
+def test_session_summary_refreshes_when_the_file_grows(client, monkeypatch):
+    from src.resources import session_service
+
+    _run_one_chunk(client)
+    first = client.get("/api/sessions").json()
+    assert first[0]["summary"]["actions_evaluated"] == 1
+
+    _run_one_chunk(client)  # appends to a new session file; the first file is unchanged
+    listed = client.get("/api/sessions").json()
+    assert len(listed) == 2
+    total = sum(item["summary"]["actions_evaluated"] for item in listed)
+    assert total == 2

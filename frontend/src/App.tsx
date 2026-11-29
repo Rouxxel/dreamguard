@@ -58,7 +58,12 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <span className="ml-auto flex items-center gap-2 text-xs text-slate-400" role="status">
+        {stream.droppedTotal > 0 && (
+          <span className="ml-auto text-xs text-amber-300" role="alert">
+            {stream.droppedTotal} messages dropped (slow connection)
+          </span>
+        )}
+        <span className={`flex items-center gap-2 text-xs text-slate-400 ${stream.droppedTotal > 0 ? "" : "ml-auto"}`} role="status">
           <span className={`h-2 w-2 rounded-full ${connection.dot}`} />
           {connection.label}
         </span>

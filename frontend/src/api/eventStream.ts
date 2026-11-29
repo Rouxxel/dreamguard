@@ -12,19 +12,24 @@ export interface StreamState {
   run: RunStatus | null;
   /** Events of the current run, newest last (bounded to MAX_EVENTS). */
   events: SafetyEvent[];
+  /** Messages the backend dropped because this client fell behind (cumulative). */
+  droppedTotal: number;
 }
 
 export type StreamAction =
   | { type: "connection"; connection: ConnectionState }
   | { type: "message"; message: StreamMessage };
 
-export const initialStreamState: StreamState = { connection: "connecting", run: null, events: [] };
+export const initialStreamState: StreamState = { connection: "connecting", run: null, events: [], droppedTotal: 0 };
 
 export function streamReducer(state: StreamState, action: StreamAction): StreamState {
   if (action.type === "connection") {
     return { ...state, connection: action.connection };
   }
   const { message } = action;
+  if (message.type === "notice") {
+    return { ...state, droppedTotal: Math.max(state.droppedTotal, message.dropped_total) };
+  }
   if (message.type === "run") {
     const newRun = message.run.run_id !== state.run?.run_id;
     return { ...state, run: message.run, events: newRun ? [] : state.events };
@@ -46,6 +51,7 @@ export function parseStreamMessage(data: unknown): StreamMessage | null {
     const parsed = JSON.parse(data) as Partial<StreamMessage>;
     if (parsed.type === "run" && "run" in parsed) return parsed as StreamMessage;
     if (parsed.type === "event" && "event" in parsed) return parsed as StreamMessage;
+    if (parsed.type === "notice" && "dropped_total" in parsed) return parsed as StreamMessage;
   } catch {
     // ignore malformed messages
   }

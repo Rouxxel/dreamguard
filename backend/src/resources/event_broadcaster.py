@@ -60,8 +60,22 @@ class EventBroadcaster:
 
 
 def _put_dropping_oldest(queue: asyncio.Queue, message: dict[str, Any]) -> None:
-    if queue.full():
+    """Put ``message``, dropping the oldest messages when the client falls behind.
+
+    Drops are not silent: a ``{"type": "notice", "dropped_total": N}`` message is queued
+    ahead of the message, so a slow dashboard can tell the operator it missed events. The
+    total is cumulative per client, so it never undercounts even if a notice is itself
+    dropped before being read.
+    """
+    if not queue.full():
+        queue.put_nowait(message)
+        return
+    dropped = getattr(queue, "_dreamguard_dropped_total", 0)
+    while queue.qsize() + 2 > queue.maxsize:  # room for the notice and the message
         queue.get_nowait()
+        dropped += 1
+    setattr(queue, "_dreamguard_dropped_total", dropped)
+    queue.put_nowait({"type": "notice", "dropped_total": dropped})
     queue.put_nowait(message)
 
 

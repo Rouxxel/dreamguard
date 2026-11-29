@@ -62,3 +62,43 @@ def test_events_socket_pushes_run_progress_after_each_decision(client):
         assert after_events[:2] == [1, 2]
 
 
+
+
+def test_broadcaster_notifies_slow_clients_of_dropped_messages():
+    import asyncio
+
+    from src.resources.event_broadcaster import _put_dropping_oldest
+
+    queue: asyncio.Queue = asyncio.Queue(maxsize=4)
+    for index in range(4):
+        _put_dropping_oldest(queue, {"type": "event", "n": index})
+    assert queue.full()
+
+    # Queue is full: the oldest messages make room for a notice plus the new message.
+    _put_dropping_oldest(queue, {"type": "event", "n": 4})
+    messages = [queue.get_nowait() for _ in range(queue.qsize())]
+    types = [m["type"] for m in messages]
+    assert types[0] == "event"
+    assert {"type": "notice", "dropped_total": 2} in messages
+    assert messages[-1] == {"type": "event", "n": 4}
+
+    # The total is cumulative: refill to full, overflow again, and the count keeps growing.
+    while not queue.full():
+        _put_dropping_oldest(queue, {"type": "event", "n": 99})
+    _put_dropping_oldest(queue, {"type": "event", "n": 100})
+    notices = [
+        m for m in (queue.get_nowait() for _ in range(queue.qsize())) if m["type"] == "notice"
+    ]
+    assert notices
+    assert max(n["dropped_total"] for n in notices) > 2
+
+
+def test_broadcaster_does_not_notify_when_nothing_was_dropped():
+    import asyncio
+
+    from src.resources.event_broadcaster import _put_dropping_oldest
+
+    queue: asyncio.Queue = asyncio.Queue(maxsize=4)
+    _put_dropping_oldest(queue, {"type": "event", "n": 0})
+    assert queue.get_nowait() == {"type": "event", "n": 0}
+    assert queue.empty()

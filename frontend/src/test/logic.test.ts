@@ -38,6 +38,25 @@ describe("streamReducer", () => {
     expect(state.events.map((e) => e.sequence)).toEqual([1]);
   });
 
+  it("tracks dropped-message notices, keeping the highest total", () => {
+    let state = withRun();
+    state = streamReducer(state, { type: "message", message: { type: "notice", dropped_total: 3 } });
+    expect(state.droppedTotal).toBe(3);
+    state = streamReducer(state, { type: "message", message: { type: "notice", dropped_total: 7 } });
+    expect(state.droppedTotal).toBe(7);
+    state = streamReducer(state, { type: "message", message: { type: "notice", dropped_total: 4 } });
+    expect(state.droppedTotal).toBe(7);
+  });
+
+  it("parses notice messages and ignores malformed ones", () => {
+    expect(parseStreamMessage(JSON.stringify({ type: "notice", dropped_total: 2 }))).toEqual({
+      type: "notice",
+      dropped_total: 2,
+    });
+    expect(parseStreamMessage(JSON.stringify({ type: "notice" }))).toBeNull();
+    expect(parseStreamMessage("not json")).toBeNull();
+  });
+
   it("clears events when a new run starts but keeps them on status updates", () => {
     let state = withRun();
     state = streamReducer(state, { type: "message", message: { type: "event", event: makeEvent(1) } });
