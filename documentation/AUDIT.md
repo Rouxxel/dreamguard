@@ -13,7 +13,7 @@ inconsistencies, test/CI gaps, and optional improvements.
 
 ## 1. Confirmed bugs / errors
 
-### 1.1 Dead runtime dependencies in the core library
+### 1.1 Dead runtime dependencies in the core library — FIXED (Tier 2)
 
 `pyproject.toml` declares `dreamlabs-client>=1.1.3` and `python-dotenv>=1.0` in the core
 `dependencies`, but nothing under `src/dreamguard/` imports either of them:
@@ -25,7 +25,7 @@ Consequences: every install of the core library (including CI) pulls in packages
 contradict the "core has no web deps" design, and `dreamlabs-client` is the *wrong* SDK
 for live use. Both belong in extras or should be removed.
 
-### 1.2 `scripts/check_dream_sdk.py` gives wrong instructions
+### 1.2 `scripts/check_dream_sdk.py` gives wrong instructions — FIXED (Tier 2)
 
 Its error message says to install with `".[dev]"`, but the `dream` module is not in the
 `dev` extra — it is in `live`. Following its own advice cannot fix the failure it reports.
@@ -87,7 +87,7 @@ The core controller has `reset()` to clear a halt after review, but a halted bac
 just ends — there is no way to resume after inspecting the cause. Acceptable for a bounded
 demo run, but a missing piece of the PRD's operator-in-the-loop story.
 
-### 2.6 `SimRobot._renderers` mutated from multiple threads without synchronization
+### 2.6 `SimRobot._renderers` mutated from multiple threads without synchronization — FIXED (Tier 2)
 
 Appended in `_renderer()` on any rendering thread, removed in `close_thread_renderer`,
 cleared in `close()`. Low risk (shutdown path), but a real race.

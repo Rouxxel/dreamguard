@@ -65,6 +65,7 @@ class SimRobot:
         self._interrupt = threading.Event()
         self._local = threading.local()
         self._renderers: list[mujoco.Renderer] = []
+        self._renderers_lock = threading.Lock()
 
         m = self.model
         self._qpos = {
@@ -130,7 +131,8 @@ class SimRobot:
         if renderer is None:
             renderer = mujoco.Renderer(self.model, CAMERA_HEIGHT, CAMERA_WIDTH)
             self._local.renderer = renderer
-            self._renderers.append(renderer)
+            with self._renderers_lock:
+                self._renderers.append(renderer)
         return renderer
 
     def render(self, role: str) -> np.ndarray:
@@ -199,12 +201,14 @@ class SimRobot:
         renderer = getattr(self._local, "renderer", None)
         if renderer is not None:
             self._local.renderer = None
-            self._renderers.remove(renderer)
+            with self._renderers_lock:
+                self._renderers.remove(renderer)
             renderer.close()
 
     def close(self) -> None:
         """Release renderers; call ``close_thread_renderer`` on worker threads first."""
-        for renderer in self._renderers:
+        with self._renderers_lock:
+            renderers, self._renderers = self._renderers, []
+        for renderer in renderers:
             renderer.close()
-        self._renderers.clear()
         self._local = threading.local()

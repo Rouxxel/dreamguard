@@ -9,16 +9,15 @@ description = "Fail-closed development safety middleware for Dream-1 action chun
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
-  "dreamlabs-client>=1.1.3",
   "numpy>=1.24",
-  "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]
 sim = ["mujoco>=4.0.1,<5", "pillow>=13.0,<14"]
 # Live Dream-1 with the YAM config needs dream's IK, shipped in the full dreamlabs package
-live = ["dreamlabs==1.0.37"]
-dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.28", "pylint>=3.0"]
+# scripts/dream1_attempt.py and integrations/ load .env with python-dotenv
+live = ["dreamlabs==1.0.37", "python-dotenv>=1.0"]
+dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.28", "pylint>=3.0", "python-dotenv>=1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -7,7 +7,7 @@ load_dotenv()
 try:
     import dream
 except ImportError:
-    print("ERROR: Dream SDK missing. Run: python -m pip install -e '.[dev]'")
+    print("ERROR: Dream SDK missing. Run: python -m pip install -e '.[live]'")
     raise SystemExit(1)
 
 if not os.getenv("DREAM_API_KEY"):
