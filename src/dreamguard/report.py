@@ -83,7 +83,8 @@ def compute_risk(findings: tuple[Finding, ...] | list[Finding]) -> int:
     """Developer-facing heuristic in [0, 100]; not a probability of harm.
 
     Blocked actions score the weight of their most serious check plus 2 per additional
-    violation (minimum 70). Approved actions score the strongest warning (at most 50).
+    violation (with the current weights, any violation scores at least 70). Approved
+    actions score the strongest warning (at most 50 with the current warning weights).
     """
     violations = [f for f in findings if f.blocking]
     if violations:

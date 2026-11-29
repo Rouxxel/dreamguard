@@ -1,6 +1,6 @@
 """Live Dream-1 source: ``dream.DreamClient`` behind a hard budget of paid calls.
 
-Network use of the SDK (verified by blocking sockets, dreamlabs-client 1.1.7):
+Network use of the SDK (verified by blocking sockets and live runs, dreamlabs 1.0.37):
 
 - ``DreamClient()`` and ``set_observation()`` are local.
 - ``policy()`` makes one ``GET /v1/models`` request (the account's model listing, not inference)

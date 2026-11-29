@@ -168,7 +168,8 @@ def check_gripper(
     """Block gripper commands outside the range by more than ``tolerance``.
 
     Commands outside the range but within the tolerance (e.g. a closed gripper smoothed to -0.01)
-    produce one non-blocking warning per arm for the worst row; the robot clamps them.
+    produce one non-blocking warning per arm for the worst row. Whether they are clamped
+    depends on the executing robot (the simulator clips them); DreamGuard passes them through.
     """
     low, high = gripper_range
     findings: list[Finding] = []
@@ -195,7 +196,7 @@ def check_gripper(
             warning(
                 "gripper",
                 f"{arm} gripper {value:.3f} slightly outside [{low:g}, {high:g}] "
-                f"(within {tolerance:g} tolerance, clamped; row {row_index})",
+                f"(within {tolerance:g} tolerance; row {row_index})",
                 weight=round(MAX_WARNING_RISK * excess / tolerance) if tolerance else 0,
                 arm=arm, row=row_index, value=value, limit=bound,
             )

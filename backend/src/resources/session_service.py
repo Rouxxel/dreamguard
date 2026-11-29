@@ -32,7 +32,7 @@ MAX_LISTED_SESSIONS = 100
 
 """METHODS-----------------------------------------------------------"""
 def sessions_dir() -> Path:
-    """Directory holding session files (read at call time so it can be reconfigured)."""
+    """Directory holding session files (a module-level constant, fixed at import time)."""
     return SESSIONS_DIR
 
 
