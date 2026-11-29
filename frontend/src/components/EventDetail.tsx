@@ -19,7 +19,11 @@ export function EventDetail({ event }: { event: SafetyEvent | undefined }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-400">
         <dt>Executed by robot</dt>
         <dd className={event.executed ? "text-emerald-300" : "text-rose-300"}>
-          {event.executed ? "yes" : "no (never reached the controller)"}
+          {event.executed
+            ? event.rows_executed != null
+              ? `yes (${event.rows_executed} rows)`
+              : "yes"
+            : "no (never reached the robot)"}
         </dd>
         <dt>Time</dt>
         <dd>{formatDateTime(event.timestamp)}</dd>

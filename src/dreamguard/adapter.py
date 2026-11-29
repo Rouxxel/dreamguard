@@ -84,6 +84,25 @@ class GuardedController:
         self.sequence = 0
         self.consecutive_blocks = 0
         self.halted = False
+        robot_hz = getattr(robot, "action_hz", None)
+        config_hz = self._guard.config.action_hz
+        if isinstance(robot_hz, (int, float)) and robot_hz != config_hz:
+            logger.warning(
+                "Robot action_hz is %g but the safety profile's action_hz is %g: velocity "
+                "limits are scaled by the profile rate and will not match real playback",
+                robot_hz,
+                config_hz,
+            )
+
+    def _rows_played(self, returned: Any, rows_before: Any) -> int | None:
+        """Rows played in this submit: the play() return value when it is a count, else the
+        difference of the robot's cumulative ``rows_played`` counter when it exposes one."""
+        if isinstance(returned, int) and not isinstance(returned, bool):
+            return returned
+        rows_after = getattr(self._robot, "rows_played", None)
+        if isinstance(rows_before, int) and isinstance(rows_after, int):
+            return rows_after - rows_before
+        return None
 
     @property
     def bus(self) -> EventBus:
@@ -112,10 +131,13 @@ class GuardedController:
             report = self._guard.inspect(action, current_joints=current_joints)
             self.sequence += 1
             executed, error = False, None
+            rows_executed: int | None = None
+            rows_before = getattr(self._robot, "rows_played", None)
             try:
                 if report.decision is Decision.APPROVE:
                     self.consecutive_blocks = 0
-                    self._robot.play(approved_copy(action))
+                    played = self._robot.play(approved_copy(action))
+                    rows_executed = self._rows_played(played, rows_before)
                     executed = True
                 else:
                     self.consecutive_blocks += 1
@@ -123,6 +145,10 @@ class GuardedController:
                     if self.on_block is not None:
                         self.on_block(report)
             except Exception as exc:
+                rows_executed = self._rows_played(None, rows_before)
+                # Rows that physically executed before the failure mean the action was not
+                # prevented; counting it as prevented would inflate the safety metrics.
+                executed = bool(rows_executed)
                 error = f"{type(exc).__name__}: {exc}"
                 raise
             finally:
@@ -133,6 +159,7 @@ class GuardedController:
                         report=report,
                         executed=executed,
                         action=action if isinstance(action, Mapping) else {},
+                        rows_executed=rows_executed,
                         current_joints=current_joints,
                         source=self.source,
                         halted=self.halted,

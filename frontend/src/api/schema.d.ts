@@ -652,6 +652,11 @@ export interface components {
                 [key: string]: unknown;
             };
             report: components["schemas"]["SafetyReportResponse"];
+            /**
+             * Rows Executed
+             * @description Rows physically played for this chunk; null when no play was attempted.
+             */
+            rows_executed?: number | null;
             /** Sequence */
             sequence: number;
             /** Session Id */

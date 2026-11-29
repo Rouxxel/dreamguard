@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from dreamguard import Decision, SafetyGuard, UnsafeActionError
+from dreamguard import Decision, SafetyConfig, SafetyGuard, UnsafeActionError
 from dreamguard.adapter import (
     ControllerHaltedError,
     GuardedController,
@@ -76,6 +76,66 @@ def test_played_action_is_a_copy_of_the_validated_action():
     assert robot.played[0]["q_r_chunk"][0][0] == 0.0
 
 
+class PartialSpyRobot:
+    """Tracks rows like SimRobot does; can fail after playing some rows."""
+
+    def __init__(self, rows_per_chunk: int = 5, fail_after: int | None = None):
+        self.rows_played = 0
+        self.rows_per_chunk = rows_per_chunk
+        self.fail_after = fail_after
+
+    def play(self, action):
+        rows = self.rows_per_chunk if self.fail_after is None else self.fail_after
+        self.rows_played += rows
+        if self.fail_after is not None:
+            raise RuntimeError("play failed mid-chunk")
+        return self.rows_per_chunk
+
+
+def test_rows_executed_is_recorded_for_a_full_play():
+    robot = PartialSpyRobot(rows_per_chunk=5)
+    controller = GuardedController(robot, SafetyGuard())
+    events = []
+    controller.bus.subscribe(events.append)
+    controller.submit(safe_action(), current_joints=CURRENT)
+    assert events[0].rows_executed == 5
+    assert events[0].executed
+
+
+def test_rows_executed_is_none_when_nothing_was_attempted():
+    robot = PartialSpyRobot()
+    controller = GuardedController(robot, SafetyGuard(), max_consecutive_blocks=10)
+    events = []
+    controller.bus.subscribe(events.append)
+    controller.submit(unsafe_actions()["joint_limit"], current_joints=CURRENT)
+    assert events[0].rows_executed is None
+    assert not events[0].executed
+
+
+def test_partial_execution_before_a_play_failure_counts_as_executed():
+    # 3 rows physically executed before the failure: the action was NOT prevented.
+    robot = PartialSpyRobot(fail_after=3)
+    controller = GuardedController(robot, SafetyGuard())
+    events = []
+    controller.bus.subscribe(events.append)
+    with pytest.raises(RuntimeError, match="play failed"):
+        controller.submit(safe_action(), current_joints=CURRENT)
+    assert events[0].rows_executed == 3
+    assert events[0].executed
+    assert events[0].error is not None
+
+
+def test_play_failure_before_any_row_counts_as_not_executed():
+    robot = PartialSpyRobot(fail_after=0)
+    controller = GuardedController(robot, SafetyGuard())
+    events = []
+    controller.bus.subscribe(events.append)
+    with pytest.raises(RuntimeError, match="play failed"):
+        controller.submit(safe_action(), current_joints=CURRENT)
+    assert events[0].rows_executed == 0
+    assert not events[0].executed
+
+
 @pytest.mark.parametrize("name", list(unsafe_actions()))
 def test_blocked_actions_never_reach_the_robot(name):
     robot, controller = make_controller(max_consecutive_blocks=10)
@@ -96,6 +156,30 @@ def test_modify_decision_never_plays_and_counts_as_blocked(monkeypatch):
     assert report.decision is Decision.MODIFY
     assert robot.played == []
     assert controller.consecutive_blocks == 1
+
+
+def test_action_hz_mismatch_between_robot_and_profile_warns(caplog):
+    class RatedRobot(SpyRobot):
+        action_hz = 10.0
+
+    config = SafetyConfig(action_hz=20.0)
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="dreamguard.adapter"):
+        GuardedController(RatedRobot(), SafetyGuard(config))
+    assert any("action_hz" in record.message for record in caplog.records)
+
+
+def test_action_hz_match_does_not_warn(caplog):
+    class RatedRobot(SpyRobot):
+        action_hz = 20.0
+
+    config = SafetyConfig(action_hz=20.0)
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="dreamguard.adapter"):
+        GuardedController(RatedRobot(), SafetyGuard(config))
+    assert not any("action_hz" in record.message for record in caplog.records)
 
 
 def test_missing_current_state_blocks_and_never_plays():

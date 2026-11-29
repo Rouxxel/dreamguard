@@ -32,7 +32,7 @@ Its error message says to install with `".[dev]"`, but the `dream` module is not
 The script is also mostly superseded by `dream1_attempt.py --preflight`. Fix the message
 or delete the script.
 
-### 1.3 Partially-played chunks are recorded as `executed: false`
+### 1.3 Partially-played chunks are recorded as `executed: false` — FIXED
 
 In `GuardedController.submit` (`src/dreamguard/adapter.py`), if `robot.play()` raises or
 is interrupted mid-chunk, the event records `executed=False` even though some rows
@@ -49,7 +49,7 @@ import. Tests work around this by monkeypatching the constant. Cosmetic, but mis
 
 ## 2. Correctness / safety gaps
 
-### 2.1 Velocity limits are checked against assumed, not actual, playback rate
+### 2.1 Velocity limits are checked against assumed, not actual, playback rate — FIXED (warning)
 
 `check_velocity` scales joint deltas by `config.action_hz` (20 Hz). If a deployment plays
 chunks slower or faster, the velocity check mis-scales proportionally. The sim happens to
@@ -75,20 +75,25 @@ modifications would count as "approved" in metrics and the controller would play
 *original* action unless handled deliberately. Worth an explicit decision branch now
 (e.g. raise on MODIFY in the controller until implemented).
 
-### 2.4 Replay is not a faithful reproduction
+### 2.4 Replay is not a faithful reproduction — PARTIALLY CORRECTED
 
-`ReplayDreamClient` re-issues recorded chunks but ignores `set_observation` — chunks are
-evaluated against the *current* sim state, not the state they were originally generated
-from. For sessions with blocks, divergence compounds (a blocked arm did not move in
-reality, but the replayed stream does not know that). The fixtures record
-`observation_state`, so the data exists to do better. Fine as a demo feature, but it
-should not be presented as exact reproduction.
+*Partial correction: the compounding-divergence claim was overstated.* Because the sim is
+deterministic and every run starts from the same home state, approve/block decisions in a
+replay match the original run step for step — including for blocked chunks, which did not
+move the arm in either the original or the replay. The real fidelity gaps are narrower:
+(1) sessions that started from a non-home state replay from home, and (2) live runs let
+physics evolve during network latency while replay runs as fast as possible.
+Also note the current semantic is a defensible design, not a bug: replay answers "what
+would DreamGuard do with this chunk stream now", evaluating against live sim state.
+Evaluating against the recorded `observation_state` instead (exact decision reproduction)
+remains a possible enhancement, not a correctness fix.
 
-### 2.5 No operator-reset path in the backend
+### 2.5 No operator-reset path in the backend — CORRECTED (was wrong)
 
-The core controller has `reset()` to clear a halt after review, but a halted backend run
-just ends — there is no way to resume after inspecting the cause. Acceptable for a bounded
-demo run, but a missing piece of the PRD's operator-in-the-loop story.
+*Correction: this finding was wrong.* The backend already implements the full operator-reset
+path: a halted run pauses in the `halted` state inside `_wait_for_reset`, the
+`POST /api/runs/{run_id}/reset` endpoint calls `controller.reset()` and notifies the run
+thread, and the dashboard exposes a reset button in RunControls. Nothing to fix.
 
 ### 2.6 `SimRobot._renderers` mutated from multiple threads without synchronization — FIXED (Tier 2)
 

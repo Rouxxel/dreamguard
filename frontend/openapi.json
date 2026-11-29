@@ -644,6 +644,18 @@
           "report": {
             "$ref": "#/components/schemas/SafetyReportResponse"
           },
+          "rows_executed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rows physically played for this chunk; null when no play was attempted.",
+            "title": "Rows Executed"
+          },
           "sequence": {
             "title": "Sequence",
             "type": "integer"

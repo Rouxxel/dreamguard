@@ -49,7 +49,7 @@ describe("EventDetail", () => {
   it("shows that a blocked action never reached the robot, with its findings", () => {
     const event = makeEvent(7, { blocked: true, findings: [JOINT_LIMIT_FINDING], faults: ["joint_limit"] });
     render(<EventDetail event={event} />);
-    expect(screen.getByText(/never reached the controller/)).toBeInTheDocument();
+    expect(screen.getByText(/never reached the robot/)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Findings" })).toHaveTextContent("joint_limit");
     expect(screen.getByText("joint_limit", { selector: "dd" })).toBeInTheDocument();
   });

@@ -28,6 +28,10 @@ class SafetyEventResponse(BaseModel):
     timestamp: str
     source: str
     executed: bool = Field(..., description="True only when the robot played the action.")
+    rows_executed: Optional[int] = Field(
+        None,
+        description="Rows physically played for this chunk; null when no play was attempted.",
+    )
     halted: bool
     error: Optional[str] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)

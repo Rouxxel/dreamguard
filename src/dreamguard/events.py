@@ -56,6 +56,7 @@ class SafetyEvent:
     report: SafetyReport
     executed: bool
     action: Mapping[str, Any] = field(default_factory=dict)
+    rows_executed: int | None = None
     current_joints: Mapping[str, Any] | None = None
     source: str = ""
     halted: bool = False
@@ -70,6 +71,7 @@ class SafetyEvent:
             "timestamp": self.timestamp,
             "source": self.source,
             "executed": self.executed,
+            "rows_executed": self.rows_executed,
             "halted": self.halted,
             "error": self.error,
             "metadata": json_safe(self.metadata),
