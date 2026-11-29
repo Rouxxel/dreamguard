@@ -57,14 +57,17 @@ match (20 Hz), so nothing is wrong today — but the coupling is invisible: noth
 that the robot's actual `action_hz` equals the profile's. A startup warning comparing the
 two, or passing the real rate through, would close this.
 
-### 2.2 Profile arm-name typos are silently dropped
+### 2.2 Profile arm-name typos are silently dropped — CORRECTED + FIXED (Tier 3)
 
-`config.py`'s joint-limit parsing only keeps arms it recognizes; a typo'd arm name in a
-YAML/JSON profile silently loses that arm's joint limits — a fail-open configuration error
-in a fail-closed system. Unknown keys in profiles should at least warn, ideally fail
-validation.
+*Correction: the original audit claim was largely wrong, verified by experiment when fixing.*
+In fact `SafetyConfig.from_dict` already *rejected* unknown top-level profile keys, and a
+typo'd arm name replacing a correct one already failed validation (because the correctly
+named arm is then missing). The only real residual gap: an *extra* unknown key inside
+`joint_limits` (alongside correct `right`/`left`) was silently ignored. That residual is
+now fixed — unknown arm keys inside `joint_limits` are rejected at construction, with a
+test pinning the behavior.
 
-### 2.3 `Decision.MODIFY` would count as approved
+### 2.3 `Decision.MODIFY` would count as approved — FIXED (Tier 3)
 
 `SafetyReport.approved` is implemented as `decision is not Decision.BLOCK`. MODIFY is
 reserved/unimplemented so nothing breaks today, but the day someone implements it,

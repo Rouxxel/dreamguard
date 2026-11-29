@@ -140,6 +140,12 @@ def _normalize_joint_limits(value: Any, errors: list[str]) -> dict[str, JointLim
     if not isinstance(value, Mapping):
         errors.append("joint_limits must map each arm to six [low, high] pairs")
         return {}
+    unknown_arms = sorted(set(value) - set(ARMS))
+    if unknown_arms:
+        errors.append(
+            f"joint_limits has unknown arm keys: {', '.join(unknown_arms)}"
+            f" (expected only: {', '.join(ARMS)})"
+        )
     normalized: dict[str, JointLimits] = {}
     for arm in ARMS:
         limits = _as_sequence(value.get(arm))

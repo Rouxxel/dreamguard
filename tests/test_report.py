@@ -35,6 +35,14 @@ def test_blocked_report_has_block_decision():
     assert all(f.severity is Severity.VIOLATION for f in report.violations)
 
 
+def test_modify_decision_is_not_approved():
+    # MODIFY is reserved and unimplemented; if it ever appears it must count as not approved,
+    # so metrics and serialization stay consistent with the controller never playing it.
+    report = SafetyReport(Decision.MODIFY, 0, (), checked_rows=1)
+    assert not report.approved
+    assert report.as_dict()["approved"] is False
+
+
 def test_latency_is_measured():
     report = SafetyGuard().inspect(chunk(HOME + [0.5]), current_joints=CURRENT)
     assert report.latency_ms > 0

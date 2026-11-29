@@ -61,6 +61,14 @@ def test_config_normalizes_lists_to_tuples():
     assert config.workspace_min_m == (-1.0, -1.0, 0.0)
 
 
+def test_joint_limits_rejects_unknown_arm_keys():
+    limits = {"right": YAM_LIMITS, "left": YAM_LIMITS, "rihgt": YAM_LIMITS}
+    with pytest.raises(ValueError, match="rihgt"):
+        SafetyConfig(joint_limits=limits)
+    with pytest.raises(ValueError, match="rihgt"):
+        SafetyConfig.from_dict({"joint_limits": limits})
+
+
 def test_from_dict_rejects_unknown_keys():
     with pytest.raises(ValueError, match="max_joint_stepp_rad"):
         SafetyConfig.from_dict({"max_joint_stepp_rad": 0.1})

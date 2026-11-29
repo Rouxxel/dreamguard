@@ -9,6 +9,7 @@ from dreamguard.adapter import (
     guarded_get_action,
 )
 from dreamguard.events import EventBus
+from dreamguard.report import SafetyReport
 
 HOME = [0.0] * 6
 CURRENT = {"right": HOME, "left": HOME}
@@ -81,6 +82,20 @@ def test_blocked_actions_never_reach_the_robot(name):
     report = controller.submit(unsafe_actions()[name], current_joints=CURRENT)
     assert report.decision is Decision.BLOCK
     assert robot.played == []
+
+
+def test_modify_decision_never_plays_and_counts_as_blocked(monkeypatch):
+    # Defense in depth: the guard never returns MODIFY today, but if it ever does, the
+    # controller must not play the unmodified action.
+    guard = SafetyGuard()
+    robot = SpyRobot()
+    controller = GuardedController(robot, guard, max_consecutive_blocks=10)
+    modify_report = SafetyReport(Decision.MODIFY, 0, (), checked_rows=1)
+    monkeypatch.setattr(guard, "inspect", lambda *args, **kwargs: modify_report)
+    report = controller.submit(safe_action(), current_joints=CURRENT)
+    assert report.decision is Decision.MODIFY
+    assert robot.played == []
+    assert controller.consecutive_blocks == 1
 
 
 def test_missing_current_state_blocks_and_never_plays():

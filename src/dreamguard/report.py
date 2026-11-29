@@ -110,7 +110,9 @@ class SafetyReport:
 
     @property
     def approved(self) -> bool:
-        return self.decision is not Decision.BLOCK
+        # Whitelisted, not "not BLOCK": the reserved MODIFY decision must never count as
+        # approved, because the controller plays nothing it did not explicitly approve.
+        return self.decision is Decision.APPROVE
 
     @property
     def violations(self) -> tuple[Finding, ...]:
