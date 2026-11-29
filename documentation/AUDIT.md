@@ -1,0 +1,177 @@
+# DreamGuard project audit
+
+Read-only review of the whole project against the documentation set, conducted after
+Phase 8 completion (commit `4a5bbe8`). Coverage: PRD, architecture, demo guide, READMEs,
+the core library (`guard`, `checks`, `config`, `report`, `adapter`, `events`, `metrics`),
+the simulator, all three action sources, backend services and routers, the frontend
+stream/API layer, packaging, scripts, and CI. Nothing was changed during the audit.
+
+Findings are grouped by severity: confirmed bugs, correctness/safety gaps, documentation
+inconsistencies, test/CI gaps, and optional improvements.
+
+---
+
+## 1. Confirmed bugs / errors
+
+### 1.1 Dead runtime dependencies in the core library
+
+`pyproject.toml` declares `dreamlabs-client>=1.1.3` and `python-dotenv>=1.0` in the core
+`dependencies`, but nothing under `src/dreamguard/` imports either of them:
+
+- the live path uses the full `dreamlabs` package (the `live` extra), not `dreamlabs-client`;
+- `dotenv` is only used by `scripts/` and `integrations/`.
+
+Consequences: every install of the core library (including CI) pulls in packages that
+contradict the "core has no web deps" design, and `dreamlabs-client` is the *wrong* SDK
+for live use. Both belong in extras or should be removed.
+
+### 1.2 `scripts/check_dream_sdk.py` gives wrong instructions
+
+Its error message says to install with `".[dev]"`, but the `dream` module is not in the
+`dev` extra — it is in `live`. Following its own advice cannot fix the failure it reports.
+The script is also mostly superseded by `dream1_attempt.py --preflight`. Fix the message
+or delete the script.
+
+### 1.3 Partially-played chunks are recorded as `executed: false`
+
+In `GuardedController.submit` (`src/dreamguard/adapter.py`), if `robot.play()` raises or
+is interrupted mid-chunk, the event records `executed=False` even though some rows
+physically executed. Metrics then count that chunk as "prevented", inflating the
+unsafe-prevention numbers. Edge case, but it is safety-reporting data.
+
+### 1.4 `sessions_dir()` docstring lies — FIXED (Tier 1)
+
+`backend/src/resources/session_service.py`: the docstring claims the directory is "read at
+call time so it can be reconfigured", but it returns a module-level constant fixed at
+import. Tests work around this by monkeypatching the constant. Cosmetic, but misleading.
+
+---
+
+## 2. Correctness / safety gaps
+
+### 2.1 Velocity limits are checked against assumed, not actual, playback rate
+
+`check_velocity` scales joint deltas by `config.action_hz` (20 Hz). If a deployment plays
+chunks slower or faster, the velocity check mis-scales proportionally. The sim happens to
+match (20 Hz), so nothing is wrong today — but the coupling is invisible: nothing verifies
+that the robot's actual `action_hz` equals the profile's. A startup warning comparing the
+two, or passing the real rate through, would close this.
+
+### 2.2 Profile arm-name typos are silently dropped
+
+`config.py`'s joint-limit parsing only keeps arms it recognizes; a typo'd arm name in a
+YAML/JSON profile silently loses that arm's joint limits — a fail-open configuration error
+in a fail-closed system. Unknown keys in profiles should at least warn, ideally fail
+validation.
+
+### 2.3 `Decision.MODIFY` would count as approved
+
+`SafetyReport.approved` is implemented as `decision is not Decision.BLOCK`. MODIFY is
+reserved/unimplemented so nothing breaks today, but the day someone implements it,
+modifications would count as "approved" in metrics and the controller would play the
+*original* action unless handled deliberately. Worth an explicit decision branch now
+(e.g. raise on MODIFY in the controller until implemented).
+
+### 2.4 Replay is not a faithful reproduction
+
+`ReplayDreamClient` re-issues recorded chunks but ignores `set_observation` — chunks are
+evaluated against the *current* sim state, not the state they were originally generated
+from. For sessions with blocks, divergence compounds (a blocked arm did not move in
+reality, but the replayed stream does not know that). The fixtures record
+`observation_state`, so the data exists to do better. Fine as a demo feature, but it
+should not be presented as exact reproduction.
+
+### 2.5 No operator-reset path in the backend
+
+The core controller has `reset()` to clear a halt after review, but a halted backend run
+just ends — there is no way to resume after inspecting the cause. Acceptable for a bounded
+demo run, but a missing piece of the PRD's operator-in-the-loop story.
+
+### 2.6 `SimRobot._renderers` mutated from multiple threads without synchronization
+
+Appended in `_renderer()` on any rendering thread, removed in `close_thread_renderer`,
+cleared in `close()`. Low risk (shutdown path), but a real race.
+
+---
+
+## 3. Documentation inconsistencies
+
+- **Risk-score docs** — FIXED (Tier 1): `compute_risk`'s "violations are at least 70" claim is a property
+  of the current weight table, not an invariant — a future low-weight violation would
+  silently break the documented contract. Either enforce in code or soften the doc.
+- **Gripper tolerance wording** — FIXED (Tier 1): the warning says out-of-range values are "clamped at
+  execution". DreamGuard does not clamp anything — the *sim robot* clips to [0, 1] in
+  `play()`. On different robot hardware nothing clamps, and within-tolerance out-of-range
+  values would be sent verbatim. The wording overstates what is guaranteed.
+- **`dream1.py` docstring** — FIXED (Tier 1): cites verification against `dreamlabs-client 1.1.7`; live
+  verification actually used `dreamlabs 1.0.37`.
+- The PRD and the rest of the documentation set are otherwise in good shape after Phase 8:
+  the setup guide, file tree, and metrics match reality as far as verified.
+
+---
+
+## 4. Test / CI gaps
+
+- **No CI job exercises the GL-less path deliberately.** The November Windows CI failure
+  (`gladLoadGL error`) happened because tests accidentally depended on rendering. Tests
+  now stub frames, but nothing in CI *asserts* the backend keeps working with rendering
+  unavailable (e.g. a test run with the rendering backend forced off). That coverage
+  exists locally, not in CI.
+- **Fixture decision pinning is manual.** `tests/test_dream1_fixtures.py` pins expected
+  decisions per recorded file — when new fixtures are added, someone must hand-update
+  expectations. A small generator or documented workflow would prevent silent omission.
+- **WebSocket reconnect/backoff has no test.** The exponential backoff logic in
+  `frontend/src/api/eventStream.ts` is untested.
+
+---
+
+## 5. Improvements (larger, optional)
+
+1. **Session list performance**: `/api/sessions` fully reads and re-summarizes up to 100
+   session files on every call — each containing full action chunks. A cached or sidecar
+   summary would make this O(1) per session.
+2. **Event broadcaster drops**: slow clients silently drop oldest messages — by design,
+   but a "dropped N messages" notice in the stream would keep the dashboard honest.
+3. **Recording size**: sessions embed full 48×14 action chunks per event. Needed for
+   replay, but consider compression or chunk hashing with sidecar storage if sessions get
+   long.
+4. **`scripts/` consolidation**: `check_dream_sdk.py`, the preflight in
+   `dream1_attempt.py`, and `check_inputs()` overlap; one diagnostic entry point would be
+   cleaner.
+5. **npm lockfile trap is documented but not enforced** — a CI step or pre-commit check
+   running `npm ci` with npm 10 would catch lock-file skew automatically rather than by
+   hand (see AGENTS.md note).
+
+---
+
+## 6. What is in good shape
+
+Confirmed during the audit:
+
+- The core inspection pipeline is genuinely fail-closed: parse failures, missing current
+  state, and missing forward kinematics all err toward blocking.
+- Budget enforcement for paid calls is solid: counted before sending; failed and refused
+  calls count.
+- The event bus isolates subscriber failures.
+- Session-id path validation in the backend is correct (no path traversal).
+- The halt logic now matches its documentation (fault injection resets per-chunk after the
+  dashboard-halt fix).
+- The test pinning of real Dream-1 decisions against fixture data is a genuinely good
+  regression net.
+- `json_safe` correctly handles numpy values and non-finite floats; the recorder rejects
+  unsafe filenames.
+
+## 7. Suggested priorities
+
+**Quick wins** (small, independent):
+
+- 1.1 dependency cleanup
+- 1.2 script fix-or-delete
+- 1.4 docstring
+- Section 3 documentation touch-ups
+
+**Safety-relevant, worth real thought**:
+
+- 2.2 silent config drop (fail-open on typo)
+- 2.3 MODIFY semantics
+- 2.1 velocity-rate coupling
