@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { type ConnectionState, useEventStream } from "./api/eventStream";
+import logoMark from "./assets/logo-mark-96.png";
 import { LivePage } from "./pages/LivePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SessionsPage } from "./pages/SessionsPage";
@@ -39,9 +40,16 @@ export default function App() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-4">
       <header className="mb-4 flex flex-wrap items-center gap-4">
-        <div>
-          <h1 className="text-xl font-bold">DreamGuard</h1>
-          <p className="text-xs text-slate-400">Safety supervisor for Dream-1 robot actions</p>
+        <div className="flex items-center gap-3">
+          <img
+            src={logoMark}
+            alt="DreamGuard logo"
+            className="h-10 w-10 rounded-lg ring-1 ring-slate-700"
+          />
+          <div>
+            <h1 className="text-xl font-bold">DreamGuard</h1>
+            <p className="text-xs text-slate-400">Safety supervisor for Dream-1 robot actions</p>
+          </div>
         </div>
         <nav className="flex gap-1 rounded-lg bg-slate-900 p-1" aria-label="Pages">
           {(Object.keys(TABS) as Tab[]).map((key) => (
