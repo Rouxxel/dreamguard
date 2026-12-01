@@ -38,8 +38,8 @@ export default function App() {
   const connection = CONNECTION[stream.connection];
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-4">
-      <header className="mb-4 flex flex-wrap items-center gap-4">
+    <div className="mx-auto flex h-screen max-w-[1600px] flex-col overflow-hidden px-4 py-4">
+      <header className="mb-4 flex shrink-0 flex-wrap items-center gap-4">
         <div className="flex items-center gap-3">
           <img
             src={logoMark}
@@ -76,12 +76,16 @@ export default function App() {
           {connection.label}
         </span>
       </header>
-      <main>
+      <main className="min-h-0 flex-1 overflow-hidden">
         {tab === "live" && <LivePage stream={stream} />}
-        {tab === "sessions" && <SessionsPage onReplayStarted={() => select("live")} />}
-        {tab === "profile" && <ProfilePage />}
+        {tab !== "live" && (
+          <div className="h-full overflow-y-auto pb-4">
+            {tab === "sessions" && <SessionsPage onReplayStarted={() => select("live")} />}
+            {tab === "profile" && <ProfilePage />}
+          </div>
+        )}
       </main>
-      <footer className="mt-6 text-center text-[11px] text-slate-600">
+      <footer className="shrink-0 pt-2 text-center text-[11px] text-slate-600">
         Development and simulation safety layer — not a certified safety controller.
       </footer>
     </div>

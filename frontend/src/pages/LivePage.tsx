@@ -23,8 +23,8 @@ export function LivePage({ stream }: { stream: StreamState }) {
   const limits = profile.data?.config.joint_limits as Record<string, number[][]> | undefined;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="space-y-4">
+    <div className="flex h-full flex-col gap-4 overflow-y-auto xl:flex-row xl:overflow-hidden">
+      <div className="space-y-4 xl:min-h-0 xl:w-5/12 xl:flex-none xl:overflow-y-auto xl:pr-1">
         <Panel title="Simulator cameras">
           <CameraFeeds cameras={catalog.data?.cameras} />
         </Panel>
@@ -35,7 +35,7 @@ export function LivePage({ stream }: { stream: StreamState }) {
           <FaultPanel catalog={catalog.data} run={stream.run} />
         </Panel>
       </div>
-      <div className="space-y-4">
+      <div className="space-y-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-1">
         <Panel title="Safety metrics">
           <MetricsCards summary={metrics.data?.summary} />
         </Panel>
