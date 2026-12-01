@@ -1,5 +1,9 @@
 # DreamGuard
 
+<p align="center">
+  <img src="frontend/public/init_logo.jpg" alt="DreamGuard — safety middleware for robotic actions" width="320" />
+</p>
+
 A fail-closed safety middleware for Dream-1 action chunks. Dream-1 decides what a
 bimanual YAM robot should do; DreamGuard independently checks every action chunk
 before it reaches the simulator or controller, blocks unsafe or unverifiable
