@@ -31,7 +31,7 @@ export function DecisionFeed({
   if (!events.length) return <Empty>Start a run to see DreamGuard's decisions.</Empty>;
   const newestFirst = events.slice(-limit).reverse();
   return (
-    <ol className="max-h-96 space-y-1 overflow-y-auto pr-1" aria-label="Decision feed">
+    <ol className="h-96 space-y-1 overflow-y-auto pr-1" aria-label="Decision feed">
       {newestFirst.map((event) => {
         const faults = injectedFaults(event);
         const isSelected = event.sequence === selected;

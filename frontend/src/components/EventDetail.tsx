@@ -43,7 +43,7 @@ export function EventDetail({ event }: { event: SafetyEvent | undefined }) {
       {report.findings.length === 0 ? (
         <p className="text-emerald-300">No safety violations.</p>
       ) : (
-        <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label="Findings">
+        <ul className="h-64 space-y-1 overflow-y-auto" aria-label="Findings">
           {report.findings.map((finding, index) => (
             <li
               key={`${finding.check}-${finding.arm}-${finding.row}-${finding.joint}-${index}`}
